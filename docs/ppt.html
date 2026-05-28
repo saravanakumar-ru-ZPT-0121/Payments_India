@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Understanding Zoho Payments API — A Support Agent's Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #0a0a0f;
+  --ink-2: #14141c;
+  --ink-3: #1f1f2e;
+  --cream: #f5f1e8;
+  --cream-dim: #d8d3c4;
+  --muted: #6b6b7a;
+  --coral: #ff5630;
+  --coral-soft: #ff7a52;
+  --mint: #7dd3a0;
+  --mint-soft: #a8e6c0;
+  --amber: #ffb84d;
+  --sky: #6ec1e4;
+  --red: #ef4444;
+  --serif: 'Instrument Serif', Georgia, serif;
+  --sans: 'Geist', -apple-system, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  background: var(--ink);
+  color: var(--cream);
+  font-family: var(--sans);
+  height: 100vh;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle noise texture */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.deck { position: relative; height: 100vh; width: 100vw; overflow: hidden; }
+
+.slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 5vh 8vw;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+
+.slide.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Slide chrome */
+.chrome {
+  position: fixed;
+  z-index: 100;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.chrome-tl { top: 24px; left: 32px; }
+.chrome-tr { top: 24px; right: 32px; }
+.chrome-bl { bottom: 24px; left: 32px; }
+.chrome-br { bottom: 24px; right: 32px; display: flex; gap: 16px; align-items: center; }
+
+.progress-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--coral), var(--amber));
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 100;
+}
+
+.nav-btn {
+  background: transparent;
+  border: 1px solid var(--ink-3);
+  color: var(--cream-dim);
+  padding: 6px 12px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.nav-btn:hover { border-color: var(--coral); color: var(--coral); }
+
+/* Typography */
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--coral);
+  margin-bottom: 24px;
+}
+
+.title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(48px, 7vw, 96px);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.title em { color: var(--coral); font-style: italic; }
+
+.subtitle {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(20px, 2.2vw, 32px);
+  color: var(--cream-dim);
+  line-height: 1.3;
+  margin-top: 16px;
+}
+
+.body-text {
+  font-family: var(--sans);
+  font-weight: 300;
+  font-size: clamp(16px, 1.3vw, 20px);
+  line-height: 1.6;
+  color: var(--cream-dim);
+  max-width: 720px;
+}
+
+.code-snippet {
+  font-family: var(--mono);
+  font-size: 14px;
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-radius: 6px;
+  padding: 16px 20px;
+  color: var(--mint);
+}
+
+/* Slide 1 - Title */
+#s1 {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+#s1 .title { font-size: clamp(60px, 9vw, 140px); }
+#s1 .word { display: inline-block; opacity: 0; transform: translateY(40px); }
+#s1.active .word { animation: rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+#s1.active .word:nth-child(1) { animation-delay: 0.1s; }
+#s1.active .word:nth-child(2) { animation-delay: 0.25s; }
+#s1.active .word:nth-child(3) { animation-delay: 0.4s; }
+#s1.active .word:nth-child(4) { animation-delay: 0.55s; }
+#s1.active .word:nth-child(5) { animation-delay: 0.7s; }
+
+#s1 .tag-block {
+  margin-top: 48px;
+  opacity: 0;
+  transform: translateY(20px);
+}
+#s1.active .tag-block { animation: rise 1s cubic-bezier(0.2, 0.8, 0.2, 1) 1s forwards; }
+
+#s1 .subtag {
+  margin-top: 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+@keyframes rise {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Floating orbs background */
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.25;
+  pointer-events: none;
+}
+.orb-coral { background: var(--coral); width: 400px; height: 400px; top: -100px; right: -100px; animation: drift1 18s ease-in-out infinite; }
+.orb-mint { background: var(--mint); width: 350px; height: 350px; bottom: -100px; left: -100px; animation: drift2 22s ease-in-out infinite; }
+
+@keyframes drift1 {
+  0%, 100% { transform: translate(0,0) scale(1); }
+  50% { transform: translate(-80px, 80px) scale(1.15); }
+}
+@keyframes drift2 {
+  0%, 100% { transform: translate(0,0) scale(1); }
+  50% { transform: translate(60px, -60px) scale(1.1); }
+}
+
+/* Slide 2 - Why This Matters */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; }
+.point-list { list-style: none; }
+.point-list li {
+  font-family: var(--serif);
+  font-size: clamp(22px, 2.2vw, 32px);
+  line-height: 1.5;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--ink-3);
+  opacity: 0;
+  transform: translateX(-20px);
+}
+.active .point-list li { animation: slide-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .point-list li:nth-child(1) { animation-delay: 0.3s; }
+.active .point-list li:nth-child(2) { animation-delay: 0.5s; }
+.active .point-list li:nth-child(3) { animation-delay: 0.7s; }
+.active .point-list li:nth-child(4) { animation-delay: 0.9s; }
+.point-list li .num {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--coral);
+  margin-right: 16px;
+  vertical-align: super;
+}
+
+@keyframes slide-in {
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* Slide 3 - Waiter animation */
+.scene {
+  position: relative;
+  width: 100%;
+  height: 50vh;
+  margin-top: 32px;
+}
+.scene svg { width: 100%; height: 100%; }
+
+/* Slide 4 - HTTP */
+.http-demo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 40px;
+  position: relative;
+  height: 200px;
+}
+.endpoint {
+  width: 140px;
+  height: 140px;
+  border: 2px solid var(--ink-3);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink-2);
+  position: relative;
+  z-index: 2;
+}
+.endpoint-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+  margin-top: 12px;
+}
+.endpoint svg { width: 48px; height: 48px; }
+.flow-line {
+  position: absolute;
+  left: 140px;
+  right: 140px;
+  top: 50%;
+  height: 2px;
+  background: var(--ink-3);
+  z-index: 1;
+}
+
+.packet {
+  position: absolute;
+  width: 60px;
+  height: 36px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  top: 50%;
+  z-index: 3;
+  opacity: 0;
+}
+.packet-req { background: var(--coral); }
+.packet-res { background: var(--mint); }
+
+.active #s4-req { animation: packet-fwd 3s ease-in-out infinite; }
+.active #s4-res { animation: packet-back 3s ease-in-out infinite; animation-delay: 1.5s; }
+
+@keyframes packet-fwd {
+  0% { left: 140px; transform: translateY(-50%); opacity: 0; }
+  10% { opacity: 1; }
+  40% { left: calc(100% - 200px); opacity: 1; transform: translateY(-50%); }
+  45% { opacity: 0; }
+  100% { left: calc(100% - 200px); opacity: 0; }
+}
+@keyframes packet-back {
+  0% { right: 140px; left: auto; transform: translateY(-50%); opacity: 0; }
+  10% { opacity: 1; }
+  40% { right: calc(100% - 200px); left: auto; opacity: 1; transform: translateY(-50%); }
+  45% { opacity: 0; }
+  100% { right: calc(100% - 200px); left: auto; opacity: 0; }
+}
+
+/* Slide 5 - REST */
+.rest-grid { display: grid; grid-template-columns: 80px 1fr; gap: 24px 32px; margin-top: 32px; }
+.rest-letter {
+  font-family: var(--serif);
+  font-size: 80px;
+  line-height: 1;
+  color: var(--coral);
+  opacity: 0;
+  transform: scale(0.5);
+}
+.active .rest-letter { animation: pop 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+.active .rest-letter:nth-of-type(1) { animation-delay: 0.2s; }
+.active .rest-letter:nth-of-type(2) { animation-delay: 0.5s; }
+.active .rest-letter:nth-of-type(3) { animation-delay: 0.8s; }
+
+.rest-text {
+  font-family: var(--serif);
+  font-size: clamp(20px, 2vw, 28px);
+  line-height: 1.4;
+  align-self: center;
+  opacity: 0;
+  transform: translateX(-20px);
+}
+.active .rest-text { animation: slide-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .rest-text:nth-of-type(1) { animation-delay: 0.4s; }
+.active .rest-text:nth-of-type(2) { animation-delay: 0.7s; }
+.active .rest-text:nth-of-type(3) { animation-delay: 1s; }
+.rest-text em { color: var(--coral); font-style: italic; }
+
+@keyframes pop {
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Slide 6 - Methods */
+.methods-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+  margin-top: 48px;
+}
+.method-card {
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-radius: 12px;
+  padding: 28px 24px;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: default;
+  opacity: 0;
+  transform: translateY(20px);
+}
+.active .method-card { animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .method-card:nth-child(1) { animation-delay: 0.2s; }
+.active .method-card:nth-child(2) { animation-delay: 0.35s; }
+.active .method-card:nth-child(3) { animation-delay: 0.5s; }
+.active .method-card:nth-child(4) { animation-delay: 0.65s; }
+
+.method-card:hover {
+  transform: translateY(-8px);
+  border-color: var(--coral);
+  background: var(--ink-3);
+}
+.method-tag {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.05em;
+  margin-bottom: 8px;
+}
+.tag-get { color: var(--mint); }
+.tag-post { color: var(--amber); }
+.tag-put { color: var(--sky); }
+.tag-delete { color: var(--coral); }
+
+.method-action { font-family: var(--serif); font-style: italic; font-size: 18px; color: var(--cream); margin-bottom: 16px; }
+.method-example {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+/* Slide 7 - Idempotence */
+.idem-demo {
+  display: flex;
+  gap: 60px;
+  margin-top: 48px;
+  align-items: stretch;
+}
+.idem-panel {
+  flex: 1;
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-radius: 12px;
+  padding: 32px;
+  position: relative;
+}
+.idem-panel h3 {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+.idem-bad h3 { color: var(--red); }
+.idem-good h3 { color: var(--mint); }
+
+.pay-btn {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 12px 28px;
+  background: var(--coral);
+  color: var(--ink);
+  border-radius: 6px;
+  font-weight: 700;
+  margin: 20px 0;
+}
+
+.charges {
+  margin-top: 20px;
+  min-height: 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.charge {
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  display: flex;
+  justify-content: space-between;
+  opacity: 0;
+}
+.charge-good { background: rgba(125, 211, 160, 0.15); border: 1px solid var(--mint); color: var(--mint); }
+.charge-bad { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--red); color: var(--red); }
+
+.active .idem-bad .charge:nth-child(1) { animation: pop-in 0.5s 1s forwards; }
+.active .idem-bad .charge:nth-child(2) { animation: pop-in 0.5s 1.6s forwards; }
+.active .idem-good .charge:nth-child(1) { animation: pop-in 0.5s 1s forwards; }
+.active .idem-good .charge:nth-child(2) { animation: pop-in-blocked 0.5s 1.6s forwards; }
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pop-in-blocked {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Slide 8 - Live Demo */
+.demo-screen {
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-radius: 12px;
+  padding: 32px;
+  margin-top: 40px;
+  font-family: var(--mono);
+  font-size: 14px;
+}
+.demo-line { padding: 4px 0; }
+.demo-prompt { color: var(--coral); }
+.demo-comment { color: var(--muted); }
+.demo-result { color: var(--mint); padding-left: 24px; }
+
+/* Slide 9 - Status codes */
+.codes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin-top: 40px;
+}
+.code-group {
+  border-radius: 12px;
+  padding: 32px 28px;
+  position: relative;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(20px);
+}
+.active .code-group { animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .code-group:nth-child(1) { animation-delay: 0.2s; }
+.active .code-group:nth-child(2) { animation-delay: 0.4s; }
+.active .code-group:nth-child(3) { animation-delay: 0.6s; }
+
+.code-2xx { background: rgba(125, 211, 160, 0.1); border: 1px solid var(--mint); }
+.code-4xx { background: rgba(255, 184, 77, 0.1); border: 1px solid var(--amber); }
+.code-5xx { background: rgba(239, 68, 68, 0.1); border: 1px solid var(--red); }
+
+.code-num {
+  font-family: var(--serif);
+  font-size: 80px;
+  line-height: 1;
+  font-weight: 400;
+}
+.code-2xx .code-num { color: var(--mint); }
+.code-4xx .code-num { color: var(--amber); }
+.code-5xx .code-num { color: var(--red); }
+
+.code-label {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin: 16px 0 12px;
+}
+.code-examples {
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--cream-dim);
+}
+
+/* Slide 10 - Vocabulary */
+.vocab-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px;
+  margin-top: 40px;
+}
+.vocab-card {
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-radius: 10px;
+  padding: 20px 16px;
+  height: 140px;
+  transition: all 0.3s;
+  cursor: pointer;
+  position: relative;
+  perspective: 1000px;
+  opacity: 0;
+  transform: translateY(20px);
+}
+.active .vocab-card { animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .vocab-card:nth-child(1) { animation-delay: 0.1s; }
+.active .vocab-card:nth-child(2) { animation-delay: 0.18s; }
+.active .vocab-card:nth-child(3) { animation-delay: 0.26s; }
+.active .vocab-card:nth-child(4) { animation-delay: 0.34s; }
+.active .vocab-card:nth-child(5) { animation-delay: 0.42s; }
+.active .vocab-card:nth-child(6) { animation-delay: 0.5s; }
+.active .vocab-card:nth-child(7) { animation-delay: 0.58s; }
+.active .vocab-card:nth-child(8) { animation-delay: 0.66s; }
+.active .vocab-card:nth-child(9) { animation-delay: 0.74s; }
+.active .vocab-card:nth-child(10) { animation-delay: 0.82s; }
+
+.vocab-card:hover {
+  border-color: var(--coral);
+  background: var(--ink-3);
+  transform: translateY(-4px);
+}
+.vocab-term {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--coral);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.vocab-def {
+  font-family: var(--sans);
+  font-weight: 300;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--cream-dim);
+}
+
+/* Slide 11 - Auth */
+.auth-flow {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  gap: 20px;
+  margin-top: 48px;
+}
+.auth-box {
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-radius: 12px;
+  padding: 24px 20px;
+  text-align: center;
+  opacity: 0;
+  transform: scale(0.9);
+}
+.active .auth-box:nth-of-type(1) { animation: pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s forwards; }
+.active .auth-box:nth-of-type(2) { animation: pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.7s forwards; }
+.active .auth-box:nth-of-type(3) { animation: pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 1.1s forwards; }
+.auth-icon { font-size: 32px; margin-bottom: 8px; }
+.auth-box .label {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+}
+.auth-box .sub {
+  font-family: var(--sans);
+  font-weight: 300;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.auth-arrow {
+  font-family: var(--mono);
+  font-size: 24px;
+  color: var(--coral);
+  opacity: 0;
+}
+.active .auth-arrow:nth-of-type(1) { animation: fade-in 0.5s 0.55s forwards; }
+.active .auth-arrow:nth-of-type(2) { animation: fade-in 0.5s 0.95s forwards; }
+
+@keyframes fade-in {
+  to { opacity: 1; }
+}
+
+.token-header {
+  margin-top: 48px;
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-left: 3px solid var(--coral);
+  border-radius: 8px;
+  padding: 20px 24px;
+  font-family: var(--mono);
+  font-size: 14px;
+  opacity: 0;
+}
+.active .token-header { animation: fade-in 0.8s 1.5s forwards; }
+.token-header .key { color: var(--amber); }
+.token-header .val { color: var(--mint); }
+
+/* Slide 12 - Two use cases */
+.uc-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  margin-top: 40px;
+}
+.uc-card {
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-radius: 16px;
+  padding: 40px;
+  opacity: 0;
+  transform: translateY(20px);
+}
+.active .uc-card:nth-child(1) { animation: rise 0.7s 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .uc-card:nth-child(2) { animation: rise 0.7s 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+
+.uc-num {
+  font-family: var(--serif);
+  font-size: 100px;
+  line-height: 1;
+  color: var(--coral);
+  opacity: 0.3;
+}
+.uc-title {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 32px;
+  margin: 12px 0 16px;
+}
+.uc-desc {
+  font-family: var(--sans);
+  font-weight: 300;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--cream-dim);
+}
+
+/* Slide 13/14 - Flow */
+.flow-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 32px;
+}
+.flow-step {
+  display: grid;
+  grid-template-columns: 60px 1fr auto;
+  align-items: center;
+  gap: 24px;
+  padding: 18px 24px;
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-radius: 10px;
+  opacity: 0;
+  transform: translateX(-30px);
+}
+.active .flow-step:nth-child(1) { animation: slide-in 0.6s 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .flow-step:nth-child(2) { animation: slide-in 0.6s 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .flow-step:nth-child(3) { animation: slide-in 0.6s 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .flow-step:nth-child(4) { animation: slide-in 0.6s 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .flow-step:nth-child(5) { animation: slide-in 0.6s 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+
+.step-num {
+  font-family: var(--serif);
+  font-size: 40px;
+  color: var(--coral);
+  line-height: 1;
+}
+.step-content {
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.4;
+}
+.step-content .h { color: var(--cream); font-weight: 500; }
+.step-content .d { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.step-api {
+  font-family: var(--mono);
+  font-size: 11px;
+  background: var(--ink-3);
+  padding: 6px 12px;
+  border-radius: 4px;
+  color: var(--mint);
+  white-space: nowrap;
+}
+
+.flow-step.webhook {
+  border-color: var(--amber);
+  background: rgba(255, 184, 77, 0.05);
+}
+.flow-step.webhook .step-num { color: var(--amber); }
+
+/* Slide 15 - demo placeholder */
+.demo-cta {
+  text-align: center;
+  margin-top: 60px;
+}
+.demo-circle {
+  width: 200px;
+  height: 200px;
+  margin: 0 auto;
+  border-radius: 50%;
+  border: 2px solid var(--coral);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 14px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--coral);
+  position: relative;
+}
+.demo-circle::before, .demo-circle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid var(--coral);
+  animation: pulse 2.5s ease-out infinite;
+}
+.demo-circle::after { animation-delay: 1.25s; }
+
+@keyframes pulse {
+  0% { transform: scale(1); opacity: 0.8; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
+/* Slide 16 - Other APIs */
+.api-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 20px;
+  margin-top: 40px;
+}
+.api-tile {
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-radius: 12px;
+  padding: 28px 20px;
+  text-align: left;
+  transition: all 0.3s;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(20px);
+  position: relative;
+  overflow: hidden;
+}
+.active .api-tile { animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .api-tile:nth-child(1) { animation-delay: 0.2s; }
+.active .api-tile:nth-child(2) { animation-delay: 0.32s; }
+.active .api-tile:nth-child(3) { animation-delay: 0.44s; }
+.active .api-tile:nth-child(4) { animation-delay: 0.56s; }
+.active .api-tile:nth-child(5) { animation-delay: 0.68s; }
+.api-tile:hover {
+  border-color: var(--coral);
+  transform: translateY(-6px);
+}
+.api-tile:hover::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--coral);
+}
+.api-icon {
+  font-family: var(--serif);
+  font-size: 36px;
+  color: var(--coral);
+  line-height: 1;
+  margin-bottom: 16px;
+}
+.api-name {
+  font-family: var(--sans);
+  font-weight: 500;
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+.api-desc {
+  font-family: var(--sans);
+  font-weight: 300;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* Slide 17 - Webhooks */
+.webhook-scene {
+  position: relative;
+  height: 280px;
+  margin-top: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 40px;
+}
+
+.active #wh-packet { animation: webhook-fly 4s ease-in-out infinite; }
+@keyframes webhook-fly {
+  0% { right: 180px; left: auto; opacity: 0; transform: translateY(-50%); }
+  10% { opacity: 1; }
+  50% { right: calc(100% - 240px); left: auto; opacity: 1; }
+  60% { opacity: 0; }
+  100% { right: calc(100% - 240px); left: auto; opacity: 0; }
+}
+
+/* Slide 18 - Errors */
+.errors-table {
+  margin-top: 32px;
+  width: 100%;
+  border-collapse: collapse;
+}
+.errors-table tr {
+  border-bottom: 1px solid var(--ink-3);
+  opacity: 0;
+  transform: translateY(10px);
+}
+.active .errors-table tr { animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .errors-table tr:nth-child(1) { animation-delay: 0.2s; }
+.active .errors-table tr:nth-child(2) { animation-delay: 0.32s; }
+.active .errors-table tr:nth-child(3) { animation-delay: 0.44s; }
+.active .errors-table tr:nth-child(4) { animation-delay: 0.56s; }
+.active .errors-table tr:nth-child(5) { animation-delay: 0.68s; }
+.active .errors-table tr:nth-child(6) { animation-delay: 0.8s; }
+
+.errors-table th, .errors-table td {
+  padding: 18px 16px;
+  text-align: left;
+  font-family: var(--sans);
+}
+.errors-table th {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 400;
+}
+.errors-table .code-cell {
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 18px;
+}
+.code-401 { color: var(--amber); }
+.code-400 { color: var(--amber); }
+.code-429 { color: var(--coral); }
+.code-404 { color: var(--amber); }
+.code-500 { color: var(--red); }
+
+/* Slide 19 - Debugging */
+.debug-list {
+  list-style: none;
+  margin-top: 40px;
+  counter-reset: step;
+}
+.debug-list li {
+  display: grid;
+  grid-template-columns: 60px 1fr;
+  gap: 24px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--ink-3);
+  opacity: 0;
+  transform: translateX(-20px);
+}
+.active .debug-list li:nth-child(1) { animation: slide-in 0.5s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .debug-list li:nth-child(2) { animation: slide-in 0.5s 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .debug-list li:nth-child(3) { animation: slide-in 0.5s 0.44s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .debug-list li:nth-child(4) { animation: slide-in 0.5s 0.56s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .debug-list li:nth-child(5) { animation: slide-in 0.5s 0.68s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .debug-list li:nth-child(6) { animation: slide-in 0.5s 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+
+.debug-list li::before {
+  counter-increment: step;
+  content: counter(step, decimal-leading-zero);
+  font-family: var(--serif);
+  font-size: 36px;
+  color: var(--coral);
+  line-height: 1;
+}
+.debug-text { font-family: var(--serif); font-size: 22px; line-height: 1.4; align-self: center; }
+
+/* Slide 20 - Closing */
+#s20 { justify-content: center; align-items: center; text-align: center; }
+.cheat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px;
+  margin-top: 40px;
+  max-width: 1000px;
+  width: 100%;
+}
+.cheat-card {
+  background: var(--ink-2);
+  border: 1px solid var(--ink-3);
+  border-radius: 12px;
+  padding: 24px;
+  text-align: left;
+  opacity: 0;
+  transform: translateY(20px);
+}
+.active .cheat-card:nth-child(1) { animation: rise 0.6s 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .cheat-card:nth-child(2) { animation: rise 0.6s 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .cheat-card:nth-child(3) { animation: rise 0.6s 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.active .cheat-card:nth-child(4) { animation: rise 0.6s 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+
+.cheat-card h4 {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--coral);
+  margin-bottom: 12px;
+}
+.cheat-card p, .cheat-card code {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--cream-dim);
+  line-height: 1.7;
+}
+
+.qa-text {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 80px;
+  color: var(--coral);
+  margin-top: 60px;
+  opacity: 0;
+}
+.active .qa-text { animation: rise 0.8s 1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+
+/* Helpers */
+.hint {
+  position: fixed;
+  bottom: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  z-index: 100;
+  pointer-events: none;
+}
+.kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  border: 1px solid var(--ink-3);
+  border-radius: 3px;
+  margin: 0 4px;
+  background: var(--ink-2);
+}
+
+@media (max-width: 900px) {
+  .two-col, .uc-split { grid-template-columns: 1fr; gap: 32px; }
+  .methods-grid { grid-template-columns: repeat(2, 1fr); }
+  .vocab-grid { grid-template-columns: repeat(2, 1fr); }
+  .api-grid { grid-template-columns: repeat(2, 1fr); }
+  .codes-grid { grid-template-columns: 1fr; }
+  .auth-flow { grid-template-columns: 1fr; }
+  .auth-arrow { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="chrome chrome-tl">Zoho Payments · API Training</div>
+<div class="chrome chrome-tr"><span id="slideCounter">01 / 20</span></div>
+<div class="chrome chrome-bl">For Support Agents</div>
+<div class="chrome chrome-br">
+  <button class="nav-btn" onclick="prevSlide()">← Prev</button>
+  <button class="nav-btn" onclick="nextSlide()">Next →</button>
+</div>
+<div class="progress-bar" id="progress"></div>
+<div class="hint">Use <span class="kbd">←</span><span class="kbd">→</span> to navigate</div>
+
+<div class="deck">
+
+<!-- ============ SLIDE 1 - TITLE ============ -->
+<section class="slide" id="s1">
+  <div class="orb orb-coral"></div>
+  <div class="orb orb-mint"></div>
+  <div class="eyebrow">A Support Agent's Guide</div>
+  <h1 class="title">
+    <span class="word">Understanding</span>
+    <span class="word"><em>Zoho</em></span>
+    <span class="word"><em>Payments</em></span>
+    <span class="word"><em>API</em></span>
+  </h1>
+  <div class="tag-block">
+    <p class="subtitle">From token to transaction — what happens behind every payment.</p>
+    <p class="subtag">— Press → to begin —</p>
+  </div>
+</section>
+
+<!-- ============ SLIDE 2 - WHY THIS MATTERS ============ -->
+<section class="slide" id="s2">
+  <div class="two-col">
+    <div>
+      <div class="eyebrow">01 / Why This Matters</div>
+      <h2 class="title">Speak the<br/><em>same language</em></h2>
+      <p class="body-text" style="margin-top: 24px;">A large share of merchant tickets reference an API call. Knowing what each call does — and where it can break — is the difference between resolving and escalating.</p>
+    </div>
+    <ul class="point-list">
+      <li><span class="num">01</span>API calls hide inside most merchant tickets</li>
+      <li><span class="num">02</span>Knowing the flow = knowing where things break</li>
+      <li><span class="num">03</span>Developer-fluent agents earn trust faster</li>
+      <li><span class="num">04</span>You'll never read "401" the same way again</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ SLIDE 3 - WHAT IS AN API (WAITER) ============ -->
+<section class="slide" id="s3">
+  <div class="eyebrow">02 / The Mental Model</div>
+  <h2 class="title">An API is a <em>waiter</em></h2>
+  <p class="body-text" style="margin-top: 16px;">You don't enter the kitchen. You ask the waiter. The waiter brings your request. The waiter brings back the result.</p>
+
+  <div class="scene">
+    <svg viewBox="0 0 800 320" xmlns="http://www.w3.org/2000/svg">
+      <!-- Customer (left) -->
+      <g transform="translate(80, 140)">
+        <circle cx="0" cy="-40" r="22" fill="#1f1f2e" stroke="#ff5630" stroke-width="2"/>
+        <rect x="-30" y="-10" width="60" height="50" rx="8" fill="#1f1f2e" stroke="#ff5630" stroke-width="2"/>
+        <text x="0" y="70" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#f5f1e8" letter-spacing="2">CLIENT</text>
+        <text x="0" y="86" text-anchor="middle" font-family="Instrument Serif" font-style="italic" font-size="13" fill="#6b6b7a">Your app</text>
+      </g>
+
+      <!-- Kitchen (right) -->
+      <g transform="translate(720, 140)">
+        <rect x="-40" y="-50" width="80" height="90" rx="8" fill="#1f1f2e" stroke="#7dd3a0" stroke-width="2"/>
+        <rect x="-30" y="-40" width="60" height="3" fill="#7dd3a0"/>
+        <rect x="-30" y="-30" width="60" height="3" fill="#7dd3a0"/>
+        <circle cx="-20" cy="-15" r="3" fill="#7dd3a0"/>
+        <circle cx="0" cy="-15" r="3" fill="#7dd3a0"/>
+        <circle cx="20" cy="-15" r="3" fill="#7dd3a0"/>
+        <rect x="-20" y="0" width="40" height="20" fill="#0a0a0f" stroke="#7dd3a0" stroke-width="1"/>
+        <text x="0" y="70" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#f5f1e8" letter-spacing="2">SERVER</text>
+        <text x="0" y="86" text-anchor="middle" font-family="Instrument Serif" font-style="italic" font-size="13" fill="#6b6b7a">Zoho Payments</text>
+      </g>
+
+      <!-- Path -->
+      <path id="waiterPath" d="M 130 140 Q 400 80 670 140" stroke="#1f1f2e" stroke-width="2" fill="none" stroke-dasharray="4 6"/>
+      <path id="waiterPathBack" d="M 670 140 Q 400 200 130 140" stroke="#1f1f2e" stroke-width="2" fill="none" stroke-dasharray="4 6"/>
+
+      <!-- Waiter -->
+      <g id="waiter">
+        <circle cx="0" cy="-12" r="10" fill="#ff5630"/>
+        <rect x="-12" y="0" width="24" height="22" rx="4" fill="#ff5630"/>
+        <rect x="-14" y="22" width="4" height="14" fill="#ff5630"/>
+        <rect x="10" y="22" width="4" height="14" fill="#ff5630"/>
+        <!-- Tray -->
+        <rect x="-16" y="-4" width="32" height="3" rx="1" fill="#f5f1e8"/>
+        <rect x="-10" y="-10" width="20" height="6" rx="1" fill="#ffb84d"/>
+        <animateMotion dur="6s" repeatCount="indefinite" rotate="auto">
+          <mpath href="#waiterPath"/>
+        </animateMotion>
+      </g>
+
+      <!-- Labels -->
+      <text x="400" y="60" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#ff5630" letter-spacing="2">REQUEST →</text>
+      <text x="400" y="240" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#7dd3a0" letter-spacing="2">← RESPONSE</text>
+    </svg>
+  </div>
+</section>
+
+<!-- ============ SLIDE 4 - HTTP ============ -->
+<section class="slide" id="s4">
+  <div class="eyebrow">03 / The Language</div>
+  <h2 class="title">HTTP — how apps <em>talk</em></h2>
+  <p class="body-text" style="margin-top: 16px;">Every exchange is one request and one response. HTTPS is the same thing, encrypted. We ride the train — we don't drive the locomotive.</p>
+
+  <div class="http-demo">
+    <div class="endpoint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#ff5630" stroke-width="1.5">
+        <rect x="3" y="4" width="18" height="14" rx="2"/>
+        <line x1="3" y1="10" x2="21" y2="10"/>
+      </svg>
+      <div class="endpoint-label">Your App</div>
+    </div>
+    <div class="flow-line"></div>
+    <div class="packet packet-req" id="s4-req">REQ</div>
+    <div class="packet packet-res" id="s4-res">RES</div>
+    <div class="endpoint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#7dd3a0" stroke-width="1.5">
+        <rect x="2" y="3" width="20" height="6" rx="1"/>
+        <rect x="2" y="15" width="20" height="6" rx="1"/>
+        <circle cx="6" cy="6" r="1" fill="#7dd3a0"/>
+        <circle cx="6" cy="18" r="1" fill="#7dd3a0"/>
+      </svg>
+      <div class="endpoint-label">Zoho Server</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 5 - REST ============ -->
+<section class="slide" id="s5">
+  <div class="eyebrow">04 / The Architecture</div>
+  <h2 class="title">REST decoded</h2>
+
+  <div class="rest-grid">
+    <div class="rest-letter">RE</div>
+    <div class="rest-text"><em>Representational</em> — data travels in a standard form, usually <strong>JSON</strong>.</div>
+
+    <div class="rest-letter">S</div>
+    <div class="rest-text"><em>State</em>less — every request stands alone. The server has amnesia. Send your ID badge every time.</div>
+
+    <div class="rest-letter">T</div>
+    <div class="rest-text"><em>Transfer</em> — moved using standard HTTP verbs: GET, POST, PUT, DELETE.</div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 6 - METHODS ============ -->
+<section class="slide" id="s6">
+  <div class="eyebrow">05 / The Four Verbs</div>
+  <h2 class="title">The verbs you'll <em>see daily</em></h2>
+
+  <div class="methods-grid">
+    <div class="method-card">
+      <div class="method-tag tag-get">GET</div>
+      <div class="method-action">Read</div>
+      <div class="method-example">Retrieve payment details<br/><span style="color:var(--mint)">/payments/{id}</span></div>
+    </div>
+    <div class="method-card">
+      <div class="method-tag tag-post">POST</div>
+      <div class="method-action">Create</div>
+      <div class="method-example">Create a payment session<br/><span style="color:var(--amber)">/payment_sessions</span></div>
+    </div>
+    <div class="method-card">
+      <div class="method-tag tag-put">PUT</div>
+      <div class="method-action">Update</div>
+      <div class="method-example">Update a payment link<br/><span style="color:var(--sky)">/payment_links/{id}</span></div>
+    </div>
+    <div class="method-card">
+      <div class="method-tag tag-delete">DELETE</div>
+      <div class="method-action">Remove</div>
+      <div class="method-example">Cancel a payment link<br/><span style="color:var(--coral)">/payment_links/{id}</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 7 - IDEMPOTENCE ============ -->
+<section class="slide" id="s7">
+  <div class="eyebrow">06 / The "Don't Charge Me Twice" Rule</div>
+  <h2 class="title"><em>Idempotence</em></h2>
+  <p class="body-text" style="margin-top: 16px;">If you call this API twice — do you get one thing, or two? Payment APIs use idempotency keys to make sure double-clicks don't become double-charges.</p>
+
+  <div class="idem-demo">
+    <div class="idem-panel idem-bad">
+      <h3>Without Idempotency</h3>
+      <div class="pay-btn">Pay ₹500</div>
+      <div class="body-text" style="font-size: 13px;">Customer clicks twice. Page lagged.</div>
+      <div class="charges">
+        <div class="charge charge-bad">CHARGE #1 · ₹500 <span>✓</span></div>
+        <div class="charge charge-bad">CHARGE #2 · ₹500 <span>✗ duplicate</span></div>
+      </div>
+    </div>
+    <div class="idem-panel idem-good">
+      <h3>With Idempotency Key</h3>
+      <div class="pay-btn">Pay ₹500</div>
+      <div class="body-text" style="font-size: 13px;">Same click. Same key. Same result.</div>
+      <div class="charges">
+        <div class="charge charge-good">CHARGE #1 · ₹500 <span>✓</span></div>
+        <div class="charge charge-good">DUPLICATE BLOCKED <span>✓ safe</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 8 - LIVE DEMO ============ -->
+<section class="slide" id="s8">
+  <div class="eyebrow">07 / Hands-on</div>
+  <h2 class="title">Live demo — <em>jsonplaceholder</em></h2>
+  <p class="body-text" style="margin-top: 16px;">A free, public, no-auth API for practice. We'll fire all four HTTP methods and read the responses live in Postman.</p>
+
+  <div class="demo-screen">
+    <div class="demo-line"><span class="demo-comment"># Try this:</span></div>
+    <div class="demo-line"><span class="demo-prompt">GET</span>    https://jsonplaceholder.typicode.com/posts/1</div>
+    <div class="demo-line demo-result">→ 200 OK · { "id": 1, "title": "...", "body": "..." }</div>
+    <div class="demo-line">&nbsp;</div>
+    <div class="demo-line"><span class="demo-prompt">POST</span>   https://jsonplaceholder.typicode.com/posts</div>
+    <div class="demo-line demo-result">→ 201 Created · { "id": 101, ... }</div>
+    <div class="demo-line">&nbsp;</div>
+    <div class="demo-line"><span class="demo-prompt">PUT</span>    https://jsonplaceholder.typicode.com/posts/1</div>
+    <div class="demo-line demo-result">→ 200 OK · resource updated</div>
+    <div class="demo-line">&nbsp;</div>
+    <div class="demo-line"><span class="demo-prompt">DELETE</span> https://jsonplaceholder.typicode.com/posts/1</div>
+    <div class="demo-line demo-result">→ 200 OK · resource removed</div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 9 - STATUS CODES ============ -->
+<section class="slide" id="s9">
+  <div class="eyebrow">08 / Reading the Response</div>
+  <h2 class="title">Status codes — <em>the first clue</em></h2>
+
+  <div class="codes-grid">
+    <div class="code-group code-2xx">
+      <div class="code-num">2xx</div>
+      <div class="code-label">Success</div>
+      <div class="code-examples">200 OK<br/>201 Created<br/>204 No Content</div>
+    </div>
+    <div class="code-group code-4xx">
+      <div class="code-num">4xx</div>
+      <div class="code-label">Caller's fault</div>
+      <div class="code-examples">400 Bad Request<br/>401 Unauthorized<br/>404 Not Found<br/>429 Too Many Requests</div>
+    </div>
+    <div class="code-group code-5xx">
+      <div class="code-num">5xx</div>
+      <div class="code-label">Server's fault</div>
+      <div class="code-examples">500 Internal Error<br/>502 Bad Gateway<br/>503 Unavailable</div>
+    </div>
+  </div>
+  <p class="body-text" style="margin-top: 32px; font-family: var(--serif); font-style: italic; font-size: 22px; color: var(--cream);">First digit tells the whole story — 4xx, look at the request. 5xx, escalate.</p>
+</section>
+
+<!-- ============ SLIDE 10 - VOCABULARY ============ -->
+<section class="slide" id="s10">
+  <div class="eyebrow">09 / The Words You'll See</div>
+  <h2 class="title">Vocabulary <em>primer</em></h2>
+
+  <div class="vocab-grid">
+    <div class="vocab-card"><div class="vocab-term">Endpoint</div><div class="vocab-def">The URL you call</div></div>
+    <div class="vocab-card"><div class="vocab-term">Header</div><div class="vocab-def">Envelope metadata — incl. auth token</div></div>
+    <div class="vocab-card"><div class="vocab-term">Body</div><div class="vocab-def">The contents of the envelope</div></div>
+    <div class="vocab-card"><div class="vocab-term">Parameter</div><div class="vocab-def">Extra info in URL or body</div></div>
+    <div class="vocab-card"><div class="vocab-term">Response</div><div class="vocab-def">What comes back from the server</div></div>
+    <div class="vocab-card"><div class="vocab-term">JSON</div><div class="vocab-def">Zoho's data format</div></div>
+    <div class="vocab-card"><div class="vocab-term">Webhook</div><div class="vocab-def">Server-initiated call back to you</div></div>
+    <div class="vocab-card"><div class="vocab-term">OAuth</div><div class="vocab-def">Zoho's auth method</div></div>
+    <div class="vocab-card"><div class="vocab-term">Token</div><div class="vocab-def">Your temporary ID badge</div></div>
+    <div class="vocab-card"><div class="vocab-term">Rate Limit</div><div class="vocab-def">Max calls per minute</div></div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 11 - AUTH RECAP ============ -->
+<section class="slide" id="s11">
+  <div class="eyebrow">10 / Zoho Payments</div>
+  <h2 class="title">Auth flow <em>recap</em></h2>
+  <p class="body-text" style="margin-top: 16px;">OAuth 2.0. The refresh token is your master key. The access token is the daily ID badge — short-lived, must be attached to every request.</p>
+
+  <div class="auth-flow">
+    <div class="auth-box">
+      <div class="auth-icon" style="color:var(--amber)">⚷</div>
+      <div class="label">Refresh Token</div>
+      <div class="sub">long-lived master key</div>
+    </div>
+    <div class="auth-arrow">→</div>
+    <div class="auth-box">
+      <div class="auth-icon" style="color:var(--coral)">⬢</div>
+      <div class="label">Access Token</div>
+      <div class="sub">~1 hour validity</div>
+    </div>
+    <div class="auth-arrow">→</div>
+    <div class="auth-box">
+      <div class="auth-icon" style="color:var(--mint)">⚡</div>
+      <div class="label">API Call</div>
+      <div class="sub">attached in header</div>
+    </div>
+  </div>
+
+  <div class="token-header">
+    <span class="key">Authorization:</span> <span class="val">Zoho-oauthtoken &lt;access_token&gt;</span>
+  </div>
+</section>
+
+<!-- ============ SLIDE 12 - TWO USE CASES ============ -->
+<section class="slide" id="s12">
+  <div class="eyebrow">11 / Merchant Integration</div>
+  <h2 class="title">Two ways to <em>collect a payment</em></h2>
+
+  <div class="uc-split">
+    <div class="uc-card">
+      <div class="uc-num">01</div>
+      <div class="uc-title">Direct Widget</div>
+      <div class="uc-desc">Merchant embeds the widget directly. Customer clicks Pay → widget opens → payment happens. Simpler, frontend-driven. Common for small businesses.</div>
+    </div>
+    <div class="uc-card">
+      <div class="uc-num">02</div>
+      <div class="uc-title">Session + Widget</div>
+      <div class="uc-desc">Merchant server creates a payment session first, then loads the widget with that session ID. More control, server stays in the loop. Production-grade integration.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 13 - USE CASE 1 FLOW ============ -->
+<section class="slide" id="s13">
+  <div class="eyebrow">12 / Use Case 1</div>
+  <h2 class="title">Direct widget <em>flow</em></h2>
+
+  <div class="flow-container">
+    <div class="flow-step">
+      <div class="step-num">01</div>
+      <div class="step-content">
+        <div class="h">Embed the Zoho Payments widget on the merchant site</div>
+        <div class="d">Drop in the script, configure with publishable key</div>
+      </div>
+      <div class="step-api">widget-init</div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">02</div>
+      <div class="step-content">
+        <div class="h">Customer clicks "Pay"</div>
+        <div class="d">Widget opens with UPI / card / netbanking options</div>
+      </div>
+      <div class="step-api">UI event</div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">03</div>
+      <div class="step-content">
+        <div class="h">Customer completes payment</div>
+        <div class="d">UPI app or card auth happens outside merchant flow</div>
+      </div>
+      <div class="step-api">payment</div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">04</div>
+      <div class="step-content">
+        <div class="h">Zoho processes &amp; returns status to the widget</div>
+        <div class="d">Result handled inside the widget callback</div>
+      </div>
+      <div class="step-api">callback</div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">05</div>
+      <div class="step-content">
+        <div class="h">Merchant page reads response &amp; shows result</div>
+        <div class="d">Success or failure message rendered to customer</div>
+      </div>
+      <div class="step-api">UI update</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 14 - USE CASE 2 FLOW ============ -->
+<section class="slide" id="s14">
+  <div class="eyebrow">13 / Use Case 2</div>
+  <h2 class="title">Session + widget <em>flow</em></h2>
+
+  <div class="flow-container">
+    <div class="flow-step">
+      <div class="step-num">01</div>
+      <div class="step-content">
+        <div class="h">Merchant server creates a payment session</div>
+        <div class="d">Returns a payment_session_id</div>
+      </div>
+      <div class="step-api">POST /payment_sessions</div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">02</div>
+      <div class="step-content">
+        <div class="h">Merchant page loads the widget with that session ID</div>
+        <div class="d">Widget already knows amount, currency, customer</div>
+      </div>
+      <div class="step-api">widget-init</div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">03</div>
+      <div class="step-content">
+        <div class="h">Customer pays through the widget</div>
+        <div class="d">Standard UPI / card flow</div>
+      </div>
+      <div class="step-api">payment</div>
+    </div>
+    <div class="flow-step webhook">
+      <div class="step-num">04</div>
+      <div class="step-content">
+        <div class="h">Zoho fires a webhook to the merchant server</div>
+        <div class="d">Async event — payment.success or payment.failed</div>
+      </div>
+      <div class="step-api">WEBHOOK</div>
+    </div>
+    <div class="flow-step">
+      <div class="step-num">05</div>
+      <div class="step-content">
+        <div class="h">Server confirms with retrieve-payment-details call</div>
+        <div class="d">Trust the webhook, verify with a GET — belt and suspenders</div>
+      </div>
+      <div class="step-api">GET /payments/{id}</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 15 - LIVE DEMO ============ -->
+<section class="slide" id="s15">
+  <div class="eyebrow">14 / See It In Action</div>
+  <h2 class="title">Live demo — <em>local app</em></h2>
+  <p class="body-text" style="margin-top: 16px; max-width: 800px;">Watch the API calls fire. Inspect the request headers. See the access token in flight. Trace each step from slides 13 and 14 in real time.</p>
+
+  <div class="demo-cta">
+    <div class="demo-circle">Switch to App</div>
+    <p class="subtitle" style="margin-top: 32px;">Pause here. Demo. Take questions.</p>
+  </div>
+</section>
+
+<!-- ============ SLIDE 16 - OTHER APIS ============ -->
+<section class="slide" id="s16">
+  <div class="eyebrow">15 / Beyond the Basic Flow</div>
+  <h2 class="title">Other key <em>APIs</em></h2>
+
+  <div class="api-grid">
+    <div class="api-tile">
+      <div class="api-icon">◐</div>
+      <div class="api-name">Customers</div>
+      <div class="api-desc">Create / retrieve customer profiles</div>
+    </div>
+    <div class="api-tile">
+      <div class="api-icon">▦</div>
+      <div class="api-name">Payment Links</div>
+      <div class="api-desc">Shareable pay-now links via WhatsApp, email</div>
+    </div>
+    <div class="api-tile">
+      <div class="api-icon">↺</div>
+      <div class="api-name">Refunds</div>
+      <div class="api-desc">Partial or full refunds — common ticket source</div>
+    </div>
+    <div class="api-tile">
+      <div class="api-icon">∞</div>
+      <div class="api-name">Mandates</div>
+      <div class="api-desc">Recurring UPI auto-debits</div>
+    </div>
+    <div class="api-tile">
+      <div class="api-icon">≡</div>
+      <div class="api-name">List Payments</div>
+      <div class="api-desc">Status confirmation, reporting</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SLIDE 17 - WEBHOOKS ============ -->
+<section class="slide" id="s17">
+  <div class="eyebrow">16 / The Reverse Direction</div>
+  <h2 class="title">Webhooks — when <em>Zoho calls you</em></h2>
+  <p class="body-text" style="margin-top: 16px;">So far: merchant → Zoho. Webhooks flip the direction. Merchant gives Zoho a URL → Zoho POSTs event data to it when something happens.</p>
+
+  <div class="webhook-scene">
+    <div class="endpoint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#ff5630" stroke-width="1.5">
+        <rect x="3" y="4" width="18" height="14" rx="2"/>
+        <line x1="3" y1="10" x2="21" y2="10"/>
+      </svg>
+      <div class="endpoint-label">Merchant Server</div>
+    </div>
+    <div class="flow-line" style="left:140px; right:140px;"></div>
+    <div class="packet packet-res" id="wh-packet" style="left:auto;">EVENT</div>
+    <div class="endpoint">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#7dd3a0" stroke-width="1.5">
+        <rect x="2" y="3" width="20" height="6" rx="1"/>
+        <rect x="2" y="15" width="20" height="6" rx="1"/>
+        <circle cx="6" cy="6" r="1" fill="#7dd3a0"/>
+        <circle cx="6" cy="18" r="1" fill="#7dd3a0"/>
+      </svg>
+      <div class="endpoint-label">Zoho Payments</div>
+    </div>
+  </div>
+  <p class="body-text" style="margin-top: 24px; font-family: var(--mono); font-size: 13px;">Common events: <span style="color:var(--mint)">payment.success</span> · <span style="color:var(--amber)">payment.failed</span> · <span style="color:var(--coral)">refund.completed</span></p>
+</section>
+
+<!-- ============ SLIDE 18 - ERRORS ============ -->
+<section class="slide" id="s18">
+  <div class="eyebrow">17 / Support Skills</div>
+  <h2 class="title">Errors you'll <em>actually see</em></h2>
+
+  <table class="errors-table">
+    <tr>
+      <th style="width:120px">Code</th>
+      <th>What it means</th>
+      <th>First thing to check</th>
+    </tr>
+    <tr>
+      <td class="code-cell code-401">401</td>
+      <td>Invalid or expired token</td>
+      <td>Token refresh logic, header format</td>
+    </tr>
+    <tr>
+      <td class="code-cell code-400">400</td>
+      <td>Bad request body</td>
+      <td>Missing fields, JSON syntax, wrong types</td>
+    </tr>
+    <tr>
+      <td class="code-cell code-429">429</td>
+      <td>Too many requests</td>
+      <td>Call frequency — Zoho enforces rate limits</td>
+    </tr>
+    <tr>
+      <td class="code-cell code-404">404</td>
+      <td>Resource not found</td>
+      <td>Endpoint URL or resource ID typo</td>
+    </tr>
+    <tr>
+      <td class="code-cell code-500">500</td>
+      <td>Zoho-side error</td>
+      <td>Capture request ID and escalate</td>
+    </tr>
+  </table>
+</table>
+</section>
+
+<!-- ============ SLIDE 19 - DEBUGGING ============ -->
+<section class="slide" id="s19">
+  <div class="eyebrow">18 / The Triage Routine</div>
+  <h2 class="title">Debug a ticket <em>step by step</em></h2>
+
+  <ol class="debug-list">
+    <li><div class="debug-text">Identify which API call the ticket is about</div></li>
+    <li><div class="debug-text">Read the <em>status code</em> first</div></li>
+    <li><div class="debug-text">Inspect request <em>headers</em> — token? account ID?</div></li>
+    <li><div class="debug-text">Inspect request <em>body</em> — valid JSON? required fields?</div></li>
+    <li><div class="debug-text">Inspect <em>response</em> — what did Zoho actually say?</div></li>
+    <li><div class="debug-text">Resolve · ask · or <em>escalate</em></div></li>
+  </ol>
+</section>
+
+<!-- ============ SLIDE 20 - CHEAT SHEET ============ -->
+<section class="slide" id="s20">
+  <div class="orb orb-coral" style="opacity:0.15"></div>
+  <div class="orb orb-mint" style="opacity:0.15"></div>
+  <div class="eyebrow">19 / Take This With You</div>
+  <h2 class="title">Cheat sheet</h2>
+
+  <div class="cheat-grid">
+    <div class="cheat-card">
+      <h4>Auth Header</h4>
+      <code>Authorization: Zoho-oauthtoken &lt;token&gt;</code>
+    </div>
+    <div class="cheat-card">
+      <h4>Status Code Rule</h4>
+      <p>2xx → ok · 4xx → check request · 5xx → escalate</p>
+    </div>
+    <div class="cheat-card">
+      <h4>Top 5 Endpoints</h4>
+      <p>/payment_sessions<br/>/payments/{id}<br/>/payment_links<br/>/customers<br/>/refunds</p>
+    </div>
+    <div class="cheat-card">
+      <h4>API Docs</h4>
+      <p>zoho.com/in/payments/api/v1/</p>
+    </div>
+  </div>
+
+  <div class="qa-text">Questions?</div>
+</section>
+
+</div>
+
+<script>
+const slides = document.querySelectorAll('.slide');
+const total = slides.length;
+let current = 0;
+
+function show(i) {
+  slides.forEach(s => s.classList.remove('active'));
+  // Force reflow so animations restart
+  void slides[i].offsetWidth;
+  slides[i].classList.add('active');
+  current = i;
+  document.getElementById('slideCounter').textContent =
+    String(i + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
+  document.getElementById('progress').style.width = ((i + 1) / total * 100) + '%';
+}
+
+function nextSlide() { if (current < total - 1) show(current + 1); }
+function prevSlide() { if (current > 0) show(current - 1); }
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); nextSlide(); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevSlide(); }
+  else if (e.key === 'Home') show(0);
+  else if (e.key === 'End') show(total - 1);
+  else if (/^[0-9]$/.test(e.key)) {
+    const n = parseInt(e.key) - 1;
+    if (n >= 0 && n < total) show(n);
+  }
+});
+
+// Touch swipe
+let touchStartX = 0;
+document.addEventListener('touchstart', e => touchStartX = e.changedTouches[0].screenX);
+document.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].screenX - touchStartX;
+  if (Math.abs(dx) > 50) dx < 0 ? nextSlide() : prevSlide();
+});
+
+show(0);
+</script>
+
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zoho Payments Demo (Sandbox)</title>
+  <!-- Zoho Payments Widget Script -->
+  <script src="https://static.zohocdn.com/zpay/zpay-js/v1/zpayments.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, sans-serif; background: #f5f5f5; padding: 40px 20px; }
+    .container { max-width: 600px; margin: 0 auto; }
+    h1 { text-align: center; margin-bottom: 8px; color: #333; }
+    .subtitle { text-align: center; color: #666; margin-bottom: 32px; font-size: 14px; }
+    .card { background: #fff; border-radius: 8px; padding: 24px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+    .card h2 { margin-bottom: 16px; color: #222; font-size: 18px; }
+    label { display: block; margin-bottom: 4px; font-size: 14px; color: #555; }
+    input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 12px; font-size: 14px; }
+    button { width: 100%; padding: 12px; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; color: #fff; }
+    .btn-widget { background: #4a90d9; }
+    .btn-widget:hover { background: #357abd; }
+    .btn-link { background: #27ae60; }
+    .btn-link:hover { background: #1e8e4e; }
+    .result { margin-top: 16px; padding: 12px; background: #f9f9f9; border: 1px solid #eee; border-radius: 4px; font-size: 13px; white-space: pre-wrap; word-break: break-all; display: none; }
+    .badge { display: inline-block; background: #ff6b35; color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 3px; margin-left: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Zoho Payments Demo</h1>
+    <p class="subtitle">Sandbox Environment <span class="badge">TEST MODE</span></p>
+
+    <!-- Option 1: Initiate Widget -->
+    <div class="card">
+      <h2>1. Initiate Payment Widget</h2>
+      <p style="font-size:13px; color:#666; margin-bottom:16px;">
+        Creates a payment session and opens the Zoho Payments checkout widget.
+      </p>
+      <label for="widget-amount">Amount (INR)</label>
+      <input type="number" id="widget-amount" value="100" min="1" step="0.01" />
+      <label for="widget-desc">Description</label>
+      <input type="text" id="widget-desc" value="Test Widget Payment" />
+      <button class="btn-widget" onclick="initiateWidget()">Open Payment Widget</button>
+      <div class="result" id="widget-result"></div>
+    </div>
+
+    <!-- Option 2: Create Payment Link -->
+    <div class="card">
+      <h2>2. Create Payment Link</h2>
+      <p style="font-size:13px; color:#666; margin-bottom:16px;">
+        Generates a shareable payment link via the Zoho Payments API.
+      </p>
+      <label for="link-amount">Amount (INR)</label>
+      <input type="number" id="link-amount" value="250" min="1" step="0.01" />
+      <label for="link-desc">Description</label>
+      <input type="text" id="link-desc" value="Invoice Payment" />
+      <label for="link-email">Customer Email (optional)</label>
+      <input type="email" id="link-email" placeholder="customer@example.com" />
+      <button class="btn-link" onclick="createPaymentLink()">Create Payment Link</button>
+      <div class="result" id="link-result"></div>
+    </div>
+  </div>
+
+  <script>
+    let zpayInstance = null;
+
+    // Initialize ZPayments widget instance on page load
+    async function initWidget() {
+      try {
+        const res = await fetch("/api/config");
+        if (!res.ok) return console.error("Failed to load config");
+        const config = await res.json();
+
+        if (!config.account_id || !config.api_key) {
+          console.warn("Missing account_id or api_key in config. Set them in .env");
+          return;
+        }
+
+        zpayInstance = new window.ZPayments({
+          account_id: config.account_id,
+          domain: "IN",
+          otherOptions: {
+            api_key: config.api_key,
+            is_test_mode: true, // Sandbox mode
+          },
+        });
+      } catch (err) {
+        console.error("Widget init failed:", err);
+      }
+    }
+    initWidget();
+
+    // ─── Option 1: Initiate Payment Widget ──────────────────────────────
+    async function initiateWidget() {
+      const amount = document.getElementById("widget-amount").value;
+      const description = document.getElementById("widget-desc").value;
+      const resultDiv = document.getElementById("widget-result");
+      resultDiv.style.display = "block";
+      resultDiv.textContent = "Creating payment session...";
+
+      try {
+        // Step 1: Create payment session on server
+        const sessionRes = await fetch("/api/create-session", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ amount, description }),
+        });
+        const sessionData = await sessionRes.json();
+
+        if (!sessionRes.ok || sessionData.code !== 0) {
+          resultDiv.textContent = "Error: " + JSON.stringify(sessionData, null, 2);
+          return;
+        }
+
+        if (!zpayInstance) {
+          resultDiv.textContent = "Error: Widget not initialized. Check API Key in .env";
+          return;
+        }
+
+        const session = sessionData.payments_session;
+        resultDiv.textContent = "Session created! Opening widget...";
+
+        // Step 2: Open the checkout widget
+        const paymentData = await zpayInstance.requestPaymentMethod({
+          amount: amount,
+          currency_code: "INR",
+          payments_session_id: session.payments_session_id,
+          currency_symbol: "₹",
+          description: description,
+        });
+
+        resultDiv.textContent = "Payment Successful!\n" + JSON.stringify(paymentData, null, 2);
+      } catch (err) {
+        if (err.code === "widget_closed") {
+          resultDiv.textContent = "Widget closed by user.";
+        } else {
+          resultDiv.textContent = "Error: " + JSON.stringify(err, null, 2);
+        }
+      }
+    }
+
+    // ─── Option 2: Create Payment Link ──────────────────────────────────
+    async function createPaymentLink() {
+      const amount = document.getElementById("link-amount").value;
+      const description = document.getElementById("link-desc").value;
+      const email = document.getElementById("link-email").value;
+      const resultDiv = document.getElementById("link-result");
+      resultDiv.style.display = "block";
+      resultDiv.textContent = "Creating payment link...";
+
+      try {
+        const res = await fetch("/api/create-payment-link", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ amount, description, email }),
+        });
+        const data = await res.json();
+
+        if (res.ok && data.code === 0) {
+          const link = data.payment_links;
+          resultDiv.innerHTML =
+            `<strong>Payment Link Created!</strong>\n\n` +
+            `ID: ${link.payment_link_id}\n` +
+            `Amount: ₹${link.amount}\n` +
+            `Status: ${link.status}\n` +
+            `URL: <a href="${link.url}" target="_blank">${link.url}</a>\n` +
+            `Expires: ${link.expires_at}`;
+        } else {
+          resultDiv.textContent = "Error: " + JSON.stringify(data, null, 2);
+        }
+      } catch (err) {
+        resultDiv.textContent = "Error: " + err.message;
+      }
+    }
+  </script>
+</body>
+</html>
