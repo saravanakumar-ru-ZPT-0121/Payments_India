@@ -108,7 +108,8 @@ app.get("/api/config", (req, res) => {
 });
 
 // ─── Start Server ────────────────────────────────────────────────────────────
-const PORT = process.env.PORT || 3000;
+// Catalyst AppSail injects the listen port via X_ZOHO_CATALYST_LISTEN_PORT
+const PORT = process.env.X_ZOHO_CATALYST_LISTEN_PORT || process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
 });
